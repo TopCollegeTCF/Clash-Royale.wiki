@@ -1306,18 +1306,17 @@ console.log('✅ Effects Manager загружен');
 
 ---
 
-## 📋 **Итоговое руководство по интеграции**
 
 > [!NOTE]
-> **Обновлено 19.04.2026**
+> **Обновлено 22.04.2026**
 
 ### **Пошаговая интеграция:**
 
-1. **Команда State & UI** выполняет свои задачи и создает PR
-2. **Команда View** выполняет задачи и создает PR
-3. **Команда Core** выполняет задачи и создает PR
-4. Все PR сливаются в ветку `feature/gameplay-refactoring`
-5. Проводится интеграционное тестирование
+1. Каждая команда следит за прогрессом выполнения своих задач - идем поэтапно!
+2. Скачиваем синхронизированную версию `develop` со своего форка
+3. Запускаем в среде разработки (VSCode, Rider, SublimeText и тд)
+4. Вносим изменения только своего задания после того как все остальные изменения внесены другими членами команды.
+5. Проводится интеграционное тестирование и после этого заливается пулл-реквест!
 
 ### **Тестовый чеклист:**
 
@@ -1338,6 +1337,759 @@ console.log('✅ Effects Manager загружен');
 
 > [!TIP]
 > Для тестирования используйте консоль браузера и объект `window.QA.test()`
+
+</details>
+
+<!-- Разделитель -->
+![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
+
+
+---
+
+<!-- Разделитель -->
+![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
+
+> [!NOTE]
+> Обновлено 22.04.2026
+
+![Версия](https://img.shields.io/badge/версия-0.0.7-brightgreen)
+![js](https://img.shields.io/badge/javascript-yellow)
+![canvas](https://img.shields.io/badge/canvas-API-cyan)
+![refactoring](https://img.shields.io/badge/refactoring-structure-purple)
+
+> [!IMPORTANT]
+> **Перед началом работы:**
+> 1. Мы работаем в 3 командах: **Core** (ai & core), **View** (graphics & ui), **State** (qa & state)
+> 2. Освежите взгляд на проект, зафиксируйте в issue своего fork файлы и классы которые относятся к вашей команде
+> 3. Убедитесь, что все изображения существуют в папке `assets/`
+> 4. Добавьте отсутствующий файл `assets/images/towers/enemy_tower_destroyed.png` и `assets/images/towers/player_tower_destroyed.png`
+> 5. Создайте папку `assets/sounds/` и добавьте звуковые файлы
+
+> [!WARNING]
+> 1. Каждая команда следит за прогрессом выполнения своих задач - идем поэтапно!
+> 2. Скачиваем синхронизированную версию `develop` со своего форка
+> 3. Запускаем в среде разработки (VSCode, Rider, SublimeText и тд)
+> 4. Вносим изменения только своего задания после того как все остальные изменения внесены другими членами команды.
+> 5. Проводится интеграционное тестирование и после этого заливается пулл-реквест!
+
+---
+
+<details> <summary><strong>📁 Часть 7: Работа с механиками </strong></summary>
+
+
+## 🎯 **Цель этапа**
+
+Реализовать полноценный геймплей Clash Royale:
+- Раздельный эликсир для игрока и ИИ
+- Карты-действия (заклинания)
+- Правильные зоны атаки (дальний/ближний бой)
+- Полоска эликсира с ячейками
+- Мосты и правильные пути движения юнитов
+- Разрушаемые башни с анимацией
+- Отображение следующей карты в колоде
+- Исправление звуков
+
+---
+
+## 🎮 **Команда State** (Отвечает за логику выбора карт, спавн, расход эликсира и пополнение руки)
+
+<details>
+<summary><strong>📁 Развернуть задание для команды State & UI</strong></summary>
+
+### **Задача 1: Раздельный эликсир для игрока и ИИ**
+
+**Файл:** `js/state/state.js`
+
+```javascript
+class GameState {
+    constructor() {
+        this.isActive = false;
+        this.playerElixir = 5;     // Эликсир игрока
+        this.aiElixir = 5;         // Эликсир ИИ
+        this.units = [];
+        this.towers = { ... };
+        this.lastPlayerElixirTime = 0;
+        this.lastAIElixirTime = 0;
+        this.selectedCardIndex = 0;
+        this.selectedCard = null;
+    }
+    
+    startBattle() {
+        this.isActive = true;
+        this.playerElixir = window.CONFIG.GAME.startElixir;
+        this.aiElixir = window.CONFIG.GAME.startElixir;
+        this.units = [];
+        this.lastPlayerElixirTime = performance.now() / 1000;
+        this.lastAIElixirTime = performance.now() / 1000;
+        // ... остальная инициализация
+    }
+    
+    updateElixir(now, isPlayer = true) {
+        if (!this.isActive) return;
+        
+        const lastTime = isPlayer ? this.lastPlayerElixirTime : this.lastAIElixirTime;
+        const delta = now - lastTime;
+        
+        if (delta >= window.CONFIG.GAME.elixirRegenRate) {
+            if (isPlayer) {
+                this.playerElixir = Math.min(this.playerElixir + 1, window.CONFIG.GAME.maxElixir);
+                this.lastPlayerElixirTime = now;
+            } else {
+                this.aiElixir = Math.min(this.aiElixir + 1, window.CONFIG.GAME.maxElixir);
+                this.lastAIElixirTime = now;
+            }
+        }
+    }
+    
+    canDeploy(cost, isPlayer = true) {
+        const elixir = isPlayer ? this.playerElixir : this.aiElixir;
+        return this.isActive && elixir >= cost;
+    }
+    
+    spendElixir(cost, isPlayer = true) {
+        if (isPlayer) {
+            this.playerElixir -= cost;
+        } else {
+            this.aiElixir -= cost;
+        }
+    }
+    
+    deployUnit(unit, isPlayer = true) {
+        const cost = unit.card ? unit.card.cost : window.CONFIG.CARDS[unit.type].cost;
+        
+        if (!this.canDeploy(cost, isPlayer)) {
+            return false;
+        }
+        
+        this.units.push(unit);
+        this.spendElixir(cost, isPlayer);
+        return true;
+    }
+}
+```
+
+---
+
+### **Задача 2: Карты-действия (заклинания)**
+
+**Файл:** `js/classes/spell.js` (НОВЫЙ ФАЙЛ)
+
+```javascript
+class Spell {
+    constructor(cardId, cardData) {
+        this.id = cardId;
+        this.name = cardData.name;
+        this.cost = cardData.cost;
+        this.type = 'spell';
+        this.spellType = cardData.spellType; // 'arrows', 'fireball'
+        this.damage = cardData.damage;
+        this.radius = cardData.radius || 100;
+        this.description = cardData.description || '';
+    }
+    
+    cast(x, y, gameState) {
+        const units = gameState.getUnits();
+        let hitCount = 0;
+        
+        for (let unit of units) {
+            const dist = Math.hypot(x - unit.x, y - unit.y);
+            if (dist < this.radius && unit.isPlayer !== gameState.isPlayerTurn) {
+                unit.hp = Math.max(0, unit.hp - this.damage);
+                hitCount++;
+                if (window.Effects) window.Effects.addHitEffect(unit.x, unit.y);
+            }
+        }
+        
+        if (window.Effects) window.Effects.addExplosionEffect(x, y);
+        if (window.SoundFX) window.SoundFX.playSpell();
+        
+        return hitCount;
+    }
+}
+```
+
+**Файл:** `js/config/config.js` (добавить заклинания)
+
+```javascript
+CARDS: {
+    // ... существующие юниты ...
+    arrows: {
+        name: 'Стрелы',
+        cost: 3,
+        spellType: 'arrows',
+        damage: 120,
+        radius: 120,
+        description: 'Наносит урон всем врагам в области',
+        rarity: 'common'
+    }
+}
+```
+
+---
+
+### **Задача 3: Обновление UI для работы с картами-действиями**
+
+**Файл:** `js/ui/ui.js` (обновить deployAtPosition)
+
+```javascript
+deployAtPosition(x, y) {
+    const card = this.deck.getCard(this.selectedCardIndex);
+    if (!card) {
+        this.isPlacingMode = false;
+        return;
+    }
+    
+    if (!this.gameState.canDeploy(card.cost, true)) {
+        if (window.Effects) window.Effects.addInsufficientEffect(x, y);
+        this.isPlacingMode = false;
+        return;
+    }
+    
+    // Проверка типа карты
+    if (card.type === 'spell') {
+        // Применяем заклинание
+        const spell = new Spell(card.id, card);
+        const hitCount = spell.cast(x, y, this.gameState);
+        
+        if (hitCount > 0) {
+            this.gameState.spendElixir(card.cost, true);
+            this.deck.useCard(this.selectedCardIndex);
+            if (window.SoundFX) window.SoundFX.playSpell();
+        }
+        
+        this.isPlacingMode = false;
+        return;
+    }
+    
+    // Существующий код для юнитов...
+    const lane = x < window.CONFIG.GAME.width / 2 ? 'left' : 'right';
+    // ... остальной код
+}
+```
+
+---
+
+### **Задача 4: Полоска эликсира с ячейками**
+
+**Файл:** `js/graphics/graphics.js` (обновить drawUI)
+
+```javascript
+drawUI(gameState, deck, selectedCardIndex, ui = null) {
+    // Отрисовка эликсир-бара с ячейками
+    const barWidth = 250;
+    const barHeight = 30;
+    const barX = window.CONFIG.GAME.width / 2 - barWidth / 2;
+    const barY = window.CONFIG.GAME.height - 50;
+    const cellCount = 10;
+    const cellWidth = barWidth / cellCount;
+    
+    // Фон бара
+    this.ctx.fillStyle = '#2c1a0e';
+    this.ctx.fillRect(barX, barY, barWidth, barHeight);
+    
+    // Ячейки эликсира
+    const filledCells = Math.floor(gameState.playerElixir);
+    for (let i = 0; i < cellCount; i++) {
+        const cellX = barX + i * cellWidth;
+        const isFilled = i < filledCells;
+        
+        this.ctx.fillStyle = isFilled ? '#d13aff' : '#4a2a6e';
+        this.ctx.fillRect(cellX + 1, barY + 1, cellWidth - 2, barHeight - 2);
+        
+        if (isFilled) {
+            this.ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            this.ctx.fillRect(cellX + 1, barY + 1, cellWidth - 2, 5);
+        }
+    }
+    
+    // ... остальной код UI
+}
+```
+
+---
+
+### **Задача 5: Отображение следующей карты**
+
+**Файл:** `js/graphics/graphics.js` (добавить в drawUI)
+
+```javascript
+// После отрисовки карт в руке, добавить:
+if (deck && deck.allCards && deck.allCards.length > 0) {
+    const nextCard = deck.allCards[0];
+    const nextCardX = window.CONFIG.GAME.width - 90;
+    const nextCardY = window.CONFIG.GAME.height - 100;
+    
+    this.ctx.fillStyle = '#333';
+    this.ctx.fillRect(nextCardX - 3, nextCardY - 3, 76, 96);
+    this.ctx.fillStyle = '#1a1a2e';
+    this.ctx.fillRect(nextCardX, nextCardY, 70, 90);
+    
+    this.drawImage(nextCard.unitType || nextCard.spellType, nextCardX + 20, nextCardY + 15, 30, 30);
+    
+    this.ctx.fillStyle = '#aaa';
+    this.ctx.font = 'bold 16px monospace';
+    this.ctx.fillText(`⚡${nextCard.cost}`, nextCardX + 5, nextCardY + 25);
+    
+    this.ctx.fillStyle = '#888';
+    this.ctx.font = '10px monospace';
+    this.ctx.fillText('Следующая', nextCardX + 5, nextCardY + 80);
+}
+```
+
+</details>
+
+---
+
+## 🎨 **Команда View** (Отвечает за графику: дорожки, мосты, разрушенные башни)
+
+<details>
+<summary><strong>📁 Развернуть задание для команды View</strong></summary>
+
+### **Задача 1: Мосты и правильные дорожки (без центрального пути)**
+
+**Файл:** `js/graphics/graphics.js`
+
+```javascript
+drawArena() {
+    const width = window.CONFIG.GAME.width;
+    const height = window.CONFIG.GAME.height;
+    
+    // Фон - трава
+    this.drawTiledImage('grass', 0, 0, width, height, 50, 50);
+    
+    // ЛЕВАЯ ДОРОЖКА с мостом
+    // От левой башни игрока до моста
+    this.drawPath(150, 450, 150, 350, 60);
+    // Мост через реку
+    this.drawBridge(150, 300);
+    // От моста до левой башни врага
+    this.drawPath(150, 250, 150, 150, 60);
+    
+    // ПРАВАЯ ДОРОЖКА с мостом
+    // От правой башни игрока до моста
+    this.drawPath(750, 450, 750, 350, 60);
+    // Мост через реку
+    this.drawBridge(750, 300);
+    // От моста до правой башни врага
+    this.drawPath(750, 250, 750, 150, 60);
+    
+    // НЕТ центральной дорожки от королевской башни!
+    
+    // Река
+    this.drawRiver();
+}
+
+drawBridge(x, y) {
+    const bridgeWidth = 60;
+    const bridgeHeight = 25;
+    
+    // Основание моста
+    this.ctx.fillStyle = '#8B5A2B';
+    this.ctx.fillRect(x - bridgeWidth/2, y, bridgeWidth, bridgeHeight);
+    
+    // Деревянные доски
+    this.ctx.fillStyle = '#A06B3A';
+    for (let i = 0; i < 5; i++) {
+        this.ctx.fillRect(x - bridgeWidth/2 + 5 + i * 10, y + 5, 6, 15);
+    }
+    
+    // Перила
+    this.ctx.fillStyle = '#6B3A1B';
+    this.ctx.fillRect(x - bridgeWidth/2, y, 4, bridgeHeight);
+    this.ctx.fillRect(x + bridgeWidth/2 - 4, y, 4, bridgeHeight);
+}
+```
+
+---
+
+### **Задача 2: Разрушенные башни**
+
+**Файл:** `js/graphics/graphics.js` (обновить drawTower)
+
+```javascript
+drawTower(tower, isPlayer) {
+    if (!tower) return;
+    
+    const isDestroyed = tower.hp <= 0;
+    const imgKey = isDestroyed 
+        ? (isPlayer ? 'playerTowerDestroyed' : 'enemyTowerDestroyed')
+        : (isPlayer ? 'playerTower' : 'enemyTower');
+    
+    this.drawImage(imgKey, tower.x - 35, tower.y - 50, 70, 80);
+    
+    if (!isDestroyed) {
+        const percent = tower.hp / tower.maxHp;
+        this.ctx.fillStyle = '#aa2e2e';
+        this.ctx.fillRect(tower.x - 30, tower.y - 60, 60, 6);
+        this.ctx.fillStyle = '#4eff6e';
+        this.ctx.fillRect(tower.x - 30, tower.y - 60, 60 * percent, 6);
+        
+        this.ctx.fillStyle = 'white';
+        this.ctx.font = 'bold 10px monospace';
+        this.ctx.fillText(`❤️ ${Math.floor(tower.hp)}`, tower.x - 20, tower.y - 63);
+    }
+}
+```
+
+**Файл:** `js/config/config.js` (добавить изображения)
+
+```javascript
+IMAGES: {
+    // ... существующие ...
+    playerTowerDestroyed: 'assets/images/towers/player_tower_destroyed.png',
+    enemyTowerDestroyed: 'assets/images/towers/enemy_tower_destroyed.png'
+}
+```
+
+---
+
+### **Задача 3: Королевская башня врага**
+
+**Файл:** `js/graphics/graphics.js`
+
+```javascript
+drawKingTower(tower, isPlayer = true) {
+    if (!tower) return;
+    
+    const isDestroyed = tower.hp <= 0;
+    const imgKey = isDestroyed 
+        ? (isPlayer ? 'kingTowerDestroyed' : 'kingEnemyTowerDestroyed')
+        : (isPlayer ? 'kingTower' : 'kingEnemyTower');
+    
+    this.drawImage(imgKey, tower.x - 40, tower.y - 50, 80, 90);
+    
+    if (!isDestroyed) {
+        const percent = tower.hp / tower.maxHp;
+        this.ctx.fillStyle = '#aa2e2e';
+        this.ctx.fillRect(tower.x - 35, tower.y - 60, 70, 6);
+        this.ctx.fillStyle = '#4eff6e';
+        this.ctx.fillRect(tower.x - 35, tower.y - 60, 70 * percent, 6);
+        
+        this.ctx.fillStyle = 'white';
+        this.ctx.font = 'bold 10px monospace';
+        this.ctx.fillText(`❤️ ${Math.floor(tower.hp)}`, tower.x - 20, tower.y - 63);
+    }
+}
+```
+
+---
+
+### **Задача 4: Анимация реки**
+
+**Файл:** `js/graphics/graphics.js` (обновить drawRiver)
+
+```javascript
+drawRiver() {
+    const width = window.CONFIG.GAME.width;
+    const centerY = window.CONFIG.GAME.height / 2;
+    const riverWidth = 30;
+    
+    // Анимация воды
+    this.waterOffset = (this.waterOffset + 0.02) % (Math.PI * 2);
+    
+    // Река
+    this.drawTiledImage('river', 0, centerY - riverWidth/2, width, riverWidth, 50, riverWidth);
+    
+    // Блики
+    this.ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    for (let i = 0; i < 15; i++) {
+        const waveY = Math.sin(this.waterOffset + i * 0.5) * 4;
+        this.ctx.fillRect(30 + i * 60, centerY - 3 + waveY, 25, 3);
+    }
+}
+```
+
+</details>
+
+---
+
+## 🎼 **Команда Core** (Отвечает за логику: пути юнитов, зоны атаки, звуки, ИИ)
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Core</strong></summary>
+
+### **Задача 1: Пути юнитов (только через мосты)**
+
+**Файл:** `js/classes/unit.js` (обновить движение)
+
+```javascript
+class Unit {
+    constructor(x, y, unitType, isPlayer, lane, card = null) {
+        // ... существующий код ...
+        this.attackType = stats.attackType || 'melee';
+        this.bridgeX = lane === 'left' ? 150 : 750;  // X координата моста
+        this.hasCrossedBridge = false;
+    }
+    
+    update(delta, allUnits, towers) {
+        // Проверка перехода через мост
+        const centerY = window.CONFIG.GAME.height / 2;
+        
+        if (!this.hasCrossedBridge) {
+            // Юнит еще не перешел мост
+            if (this.isPlayer) {
+                // Игрок идет сверху вниз (от своих башен к мосту)
+                if (this.y <= centerY + 30 && this.y >= centerY - 30) {
+                    this.hasCrossedBridge = true;
+                }
+            } else {
+                // Враг идет снизу вверх (от своих башен к мосту)
+                if (this.y <= centerY + 30 && this.y >= centerY - 30) {
+                    this.hasCrossedBridge = true;
+                }
+            }
+        }
+        
+        // ... остальная логика update
+    }
+    
+    moveToTarget() {
+        if (!this.target) return;
+        
+        const dx = this.target.x - this.x;
+        const dy = this.target.y - this.y;
+        const dist = Math.hypot(dx, dy);
+        
+        // Для дальних юнитов - останавливаемся на дистанции атаки
+        const stopDistance = this.attackType === 'ranged' ? this.attackRange * 0.8 : 15;
+        
+        if (dist > stopDistance) {
+            // Движение только вдоль дорожки (X не меняется)
+            const moveY = (dy / Math.abs(dy)) * this.speed;
+            this.y += moveY;
+            
+            // Коррекция X для удержания на дорожке
+            const targetX = this.bridgeX;
+            const dxToBridge = targetX - this.x;
+            if (Math.abs(dxToBridge) > 5) {
+                this.x += Math.sign(dxToBridge) * Math.min(Math.abs(dxToBridge), this.speed);
+            }
+        }
+    }
+    
+    moveToTower(towers) {
+        const targetTower = this.getTargetTower(towers);
+        if (!targetTower) return;
+        
+        const dy = targetTower.y - this.y;
+        
+        if (Math.abs(dy) > 5) {
+            const moveY = Math.sign(dy) * this.speed;
+            this.y += moveY;
+            
+            // Коррекция X для удержания на дорожке
+            const dxToBridge = this.bridgeX - this.x;
+            if (Math.abs(dxToBridge) > 5) {
+                this.x += Math.sign(dxToBridge) * Math.min(Math.abs(dxToBridge), this.speed);
+            }
+        }
+    }
+}
+```
+
+---
+
+### **Задача 2: Зоны атаки (дальний/ближний бой)**
+
+**Файл:** `js/classes/unit.js` (обновить findTarget)
+
+```javascript
+findTarget(allUnits, towers) {
+    let closestUnit = null;
+    let closestDist = Infinity;
+    
+    for (let unit of allUnits) {
+        if (unit.isPlayer !== this.isPlayer && unit.lane === this.lane && unit.hp > 0) {
+            const dist = Math.hypot(this.x - unit.x, this.y - unit.y);
+            // Для дальних юнитов - атакуем в пределах range
+            // Для ближних - подходим вплотную
+            const attackDist = this.attackType === 'ranged' ? this.attackRange : this.attackRange;
+            if (dist < attackDist && dist < closestDist) {
+                closestDist = dist;
+                closestUnit = unit;
+            }
+        }
+    }
+    
+    if (closestUnit) {
+        this.target = closestUnit;
+        this.targetType = 'unit';
+        return;
+    }
+    
+    const targetTower = this.getTargetTower(towers);
+    if (targetTower && targetTower.hp > 0) {
+        const dist = Math.hypot(this.x - targetTower.x, this.y - targetTower.y);
+        const attackDist = this.attackType === 'ranged' ? this.attackRange : this.attackRange;
+        if (dist < attackDist) {
+            this.target = targetTower;
+            this.targetType = 'tower';
+            return;
+        }
+    }
+    
+    this.target = null;
+    this.targetType = null;
+}
+```
+
+---
+
+### **Задача 3: Обновление ИИ (случайный спавн с разной задержкой)**
+
+**Файл:** `js/core/ai.js`
+
+```javascript
+class AI {
+    constructor(gameState, deck) {
+        this.gameState = gameState;
+        this.deck = deck;
+        this.lastDeployTime = 0;
+        this.deployDelay = 2.0;  // Базовая задержка
+        this.lastDecisionTime = 0;
+    }
+    
+    update(now) {
+        if (!this.gameState.isActive) return;
+        
+        if (this.lastDeployTime === 0) {
+            this.lastDeployTime = now;
+            return;
+        }
+        
+        // Случайная задержка между 2 и 4 секундами
+        const currentDelay = 2 + Math.random() * 2;
+        
+        if (now - this.lastDeployTime >= currentDelay) {
+            this.makeDecision(now);
+        }
+    }
+    
+    makeDecision(now) {
+        const availableCards = this.deck.hand.filter(card =>
+            this.gameState.canDeploy(card.cost, false)
+        );
+        
+        if (availableCards.length === 0) return;
+        
+        // Случайный выбор карты
+        const randomIndex = Math.floor(Math.random() * availableCards.length);
+        const card = availableCards[randomIndex];
+        
+        // Случайный выбор дорожки
+        const lane = Math.random() < 0.5 ? 'left' : 'right';
+        
+        const x = lane === 'left' ? 150 : window.CONFIG.GAME.width - 150;
+        const y = 80;
+        
+        let success = false;
+        
+        if (card.type === 'spell') {
+            // ИИ может использовать заклинания
+            const spell = new Spell(card.id, card);
+            const targetX = lane === 'left' ? 200 : 700;
+            spell.cast(targetX, 300, this.gameState);
+            success = true;
+        } else {
+            const unit = new Unit(x, y, card.unitType, false, lane, card);
+            success = this.gameState.deployUnit(unit, false);
+        }
+        
+        if (success) {
+            this.lastDeployTime = now;
+            this.deck.useCard(randomIndex);
+            console.log(`🤖 AI призвал ${card.name}`);
+        }
+    }
+}
+```
+
+---
+
+### **Задача 4: Исправление звуков**
+
+**Файл:** `js/audio/sound.js`
+
+```javascript
+class SoundFX {
+    constructor() {
+        this.sounds = {};
+        this.enabled = true;
+        this.loadAllSounds();
+    }
+    
+    loadAllSounds() {
+        const soundPaths = window.CONFIG?.SOUNDS || {};
+        for (let key in soundPaths) {
+            const audio = new Audio();
+            audio.src = soundPaths[key];
+            audio.preload = 'auto';
+            audio.load();
+            this.sounds[key] = audio;
+        }
+        console.log('✅ Все звуки загружены');
+    }
+    
+    play(soundName) {
+        if (!this.enabled) return;
+        const sound = this.sounds[soundName];
+        if (sound) {
+            sound.currentTime = 0;
+            sound.play().catch(e => console.log(`🔇 Звук ${soundName} заблокирован`));
+        }
+    }
+    
+    playDeploy() { this.play('deploy'); }
+    playHit() { this.play('hit'); }
+    playTowerHit() { this.play('towerHit'); }
+    playVictory() { this.play('victory'); }
+    playDefeat() { this.play('defeat'); }
+    playCardSelect() { this.play('cardSelect'); }
+    playInsufficientElixir() { this.play('insufficient'); }
+    playSpell() { this.play('spell'); }
+}
+```
+
+**Файл:** `js/config/config.js`
+
+```javascript
+SOUNDS: {
+    deploy: 'assets/sounds/deploy.mp3',
+    hit: 'assets/sounds/hit.mp3',
+    towerHit: 'assets/sounds/tower_hit.mp3',
+    victory: 'assets/sounds/victory.mp3',
+    defeat: 'assets/sounds/defeat.mp3',
+    cardSelect: 'assets/sounds/card_select.mp3',
+    insufficient: 'assets/sounds/error.mp3',
+    spell: 'assets/sounds/spell.mp3'
+}
+```
+
+</details>
+
+---
+
+## 📋 **Итоговый тестовый чеклист**
+
+- [ ] Клик по карте выбирает карту и подсвечивает её
+- [ ] После выбора карты нижняя половина поля подсвечивается
+- [ ] При клике на подсвеченной области спавнится юнит
+- [ ] Эликсир тратится только у игрока, у ИИ свой эликсир
+- [ ] Карта исчезает из руки и появляется новая
+- [ ] Отображается следующая карта в колоде
+- [ ] Заклинания (стрелы) работают и наносят урон в области
+- [ ] Дорожки ведут только к мостам (нет центральной дорожки)
+- [ ] Юниты двигаются строго по своим дорожкам и переходят через мосты
+- [ ] Дальние юниты (лучник, маг) атакуют с расстояния
+- [ ] Ближние юниты (рыцарь) подходят вплотную
+- [ ] Река анимирована
+- [ ] Разрушенные башни отображаются корректно
+- [ ] Королевская башня врага имеет свою текстуру
+- [ ] Звуки работают при всех действиях
+- [ ] ИИ спавнит юниты со случайной задержкой
+
+> [!TIP]
+> Для тестирования используйте консоль браузера: `window.gameCore`, `window.gameState`, `window.QA.test()`
 
 </details>
 
