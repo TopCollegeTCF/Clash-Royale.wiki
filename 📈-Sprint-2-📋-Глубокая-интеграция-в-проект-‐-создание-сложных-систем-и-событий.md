@@ -2095,3 +2095,825 @@ SOUNDS: {
 
 <!-- Разделитель -->
 ![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
+
+Отличный командный проект! Я подготовлю для вас подробный документ с заданиями по шаблону, учитывая все ваши проблемы и требования.
+
+---
+
+
+> [!NOTE]
+> **Обновлено 26.04.2026**
+
+![Версия](https://img.shields.io/badge/версия-0.0.9-brightgreen)
+![js](https://img.shields.io/badge/javascript-yellow)
+![canvas](https://img.shields.io/badge/canvas-API-cyan)
+![team](https://img.shields.io/badge/team-project-purple)
+
+> [!IMPORTANT]
+> **Правила выполнения заданий:**
+> 1. **Лид команды** распределяет задачи между участниками и следит за выполнением (сам код не пишет)
+> 2. Каждый участник получает **одно маленькое задание** на 15-30 минут
+> 3. После выполнения - лид проверяет, тестирует и одобряет
+> 4. Участник создает **PR с номером шага** (например: `PR #1 - State/Задача1`)
+> 5. Только после одобрения PR участник берет следующее задание
+
+> [!WARNING]
+> **Важно!** 
+> - Каждый PR должен быть **маленьким** (максимум 30 строк изменений)
+> - Номер PR = номер задачи (1, 2, 3...)
+> - Лид не пишет код, только объясняет путь решения
+
+
+<details> <summary><strong>📁 Часть 8: Задачи и инструкции</strong></summary>
+
+
+
+---
+
+## 📊 **Быстрая навигация**
+
+| Команда | Участники | Лид | Задач |
+|---------|-----------|-----|-------|
+| 🎮 State | 5 человек | + | 7 |
+| 🎨 View | 6 человек | + | 7 |
+| 🎼 Core | 4 человека | + | 7 |
+
+---
+
+## 🎮 **Команда State** (Состояние игры, эликсир, юниты, башни)
+
+**Лид:** распределяет задачи, объясняет где искать код, проверяет результат
+
+<details open>
+<summary><strong>📁 Задания для команды State</strong></summary>
+
+### **Задача S1: Раздельный эликсир для игрока и ИИ**
+
+**Проблема:** Эликсир общий для игрока и врага
+
+**Файлы:** `js/state/state.js`, `js/core/ai.js`
+
+**Что нужно сделать:**
+```javascript
+// В GameState (state.js):
+// Вместо: this.elixir = 5
+// Добавить:
+this.playerElixir = 5;
+this.enemyElixir = 5;
+
+// Метод canDeploy получает параметр isPlayer
+canDeploy(cost, isPlayer) {
+    const elixir = isPlayer ? this.playerElixir : this.enemyElixir;
+    return this.isActive && elixir >= cost;
+}
+
+// Метод spendElixir(cost, isPlayer)
+```
+
+**Где искать:** В методе deployUnit нужно передавать isPlayer в canDeploy
+
+**Проверка:** Игрок и ИИ тратят свой эликсир независимо
+
+---
+
+### **Задача S2: Поиск новой цели после уничтожения башни**
+
+**Проблема:** Юниты бездействуют после уничтожения башни
+
+**Файл:** `js/classes/unit.js`
+
+**Что нужно сделать:**
+- В методе `update()` после проверки `target.hp <= 0` обнулить `this.target`
+- При следующем вызове `findTarget()` юнит найдет новую цель (другую башню или юнита)
+
+```javascript
+// В методе attack(), после нанесения урона:
+if (this.target && this.target.hp <= 0) {
+    this.target = null;
+    this.targetType = null;
+}
+```
+
+**Проверка:** Юнит после уничтожения башни идет к королевской
+
+---
+
+### **Задача S3: Исправление позиций боковых башен**
+
+**Проблема:** Башни слишком далеко от главной
+
+**Файл:** `js/config/config.js`
+
+**Что нужно сделать:**
+```javascript
+// Изменить координаты башен:
+playerLeft: { x: 200, y: 420 },  // было 150, 450
+playerRight: { x: 700, y: 420 }, // было 750, 450
+enemyLeft: { x: 200, y: 180 },   // было 150, 150
+enemyRight: { x: 700, y: 180 },  // было 750, 150
+playerKing: { x: 450, y: 480 },  // было 500
+enemyKing: { x: 450, y: 120 },   // было 100
+```
+
+**Проверка:** Расстояние между башнями визуально уменьшилось
+
+---
+
+### **Задача S4: Изменение размера Canvas под мобилки**
+
+**Проблема:** Игра не адаптирована под мобильные устройства
+
+**Файл:** `js/config/config.js`
+
+**Что нужно сделать:**
+```javascript
+GAME: {
+    width: 800,   // было 900
+    height: 500,  // было 600
+    // ... остальное
+}
+```
+
+**А также в index.html:**
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+    #gameCanvas {
+        width: 100%;
+        height: auto;
+        max-width: 800px;
+        margin: 0 auto;
+        display: block;
+    }
+</style>
+```
+
+**Проверка:** На мобильном устройстве игра выглядит нормально
+
+---
+
+### **Задача S5: Автоматическая перезарядка руки после использования карты**
+
+**Проблема:** Рука не пополняется автоматически
+
+**Файл:** `js/classes/deck.js`
+
+**Что нужно сделать:**
+- Улучшить метод `useCard()` - после удаления карты из руки
+- Проверить `refillHand()` - добирает карты пока рука не заполнена
+- При пустой колоде - перемешать сброс
+
+**Проверка:** После призыва юнита появляется новая карта
+
+---
+
+### **Задача S6: Добавление эффектов в нужные места**
+
+**Проблема:** Некоторые эффекты не вызываются
+
+**Файлы:** `js/classes/unit.js`, `js/classes/tower.js`, `js/ui/ui.js`
+
+**Где добавить вызовы:**
+```javascript
+// В unit.js при атаке:
+if (window.Effects) {
+    window.Effects.addHitEffect(this.x, this.y);
+}
+
+// В tower.js при атаке:
+if (window.Effects) {
+    window.Effects.addTowerHitEffect(target.x, target.y);
+}
+
+// В ui.js при выборе карты:
+if (window.Effects) {
+    window.Effects.addCardSelectEffect(x, y);
+}
+
+// В ui.js при ошибке эликсира:
+if (window.Effects) {
+    window.Effects.addInsufficientEffect(canvasX, canvasY);
+}
+
+// В ui.js при призыве:
+if (window.Effects) {
+    window.Effects.addDeployEffect(x, finalY);
+}
+```
+
+**Проверка:** При действиях появляются визуальные эффекты
+
+---
+
+### **Задача S7: Добавление звуков в нужные места**
+
+**Проблема:** Звуки не всегда проигрываются
+
+**Файлы:** Те же, что и в S6
+
+**Где добавить вызовы:**
+```javascript
+// В ui.js при выборе карты:
+if (window.SoundFX) window.SoundFX.playCardSelect();
+
+// В ui.js при ошибке эликсира:
+if (window.SoundFX) window.SoundFX.playInsufficientElixir();
+
+// В unit.js при уничтожении юнита:
+if (window.SoundFX) window.SoundFX.playHit();
+
+// В gameState при уничтожении башни:
+if (window.SoundFX) window.SoundFX.playTowerDestroyed();
+```
+
+**Проверка:** Звуки соответствуют действиям
+
+</details>
+
+---
+
+## 🎨 **Команда View** (Графика, интерфейс, анимации)
+
+**Лид:** распределяет задачи, объясняет где искать код, проверяет результат
+
+<details>
+<summary><strong>📁 Задания для команды View</strong></summary>
+
+### **Задача V1: Исправление отрисовки мостов**
+
+**Проблема:** Мосты маленькие или перекрываются рекой
+
+**Файл:** `js/graphics/graphics.js`
+
+**Что нужно сделать:**
+- Найти метод `drawBridge(x, y)`
+- Увеличить размер моста: `bridgeWidth = 80`, `bridgeHeight = 20`
+- Сместить мост по Y: вместо `y` использовать `y - 10`
+- Добавить отрисовку камней на мосту
+
+```javascript
+drawBridge(x, y) {
+    const bridgeWidth = 80;
+    const bridgeHeight = 20;
+    const bridgeY = y - 10;
+    
+    // Тень моста
+    this.ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    this.ctx.fillRect(x - bridgeWidth/2 + 2, bridgeY + 2, bridgeWidth, bridgeHeight);
+    
+    // Основная часть
+    this.ctx.fillStyle = '#8B5A2B';
+    this.ctx.fillRect(x - bridgeWidth/2, bridgeY, bridgeWidth, bridgeHeight);
+    
+    // Доски
+    this.ctx.fillStyle = '#A06B3A';
+    for (let i = 0; i < 7; i++) {
+        this.ctx.fillRect(x - bridgeWidth/2 + 5 + i * 10, bridgeY + 4, 6, 12);
+    }
+}
+```
+
+**Проверка:** Мост хорошо виден и не перекрывается рекой
+
+---
+
+### **Задача V2: Правильные дорожки без центрального пути**
+
+**Проблема:** Есть центральный путь от королевской башни
+
+**Файл:** `js/graphics/graphics.js`
+
+**Что нужно сделать:**
+- В методе `drawArena()` удалить центральную дорожку
+- Оставить только левую и правую дорожки с мостами
+- Дорожки должны вести от боковых башен к мостам
+
+```javascript
+drawArena() {
+    // ... фон и река
+    
+    // ТОЛЬКО боковые дорожки!
+    // Левая дорожка
+    this.drawPath(200, 420, 200, 320, 60);  // от башни игрока к мосту
+    this.drawPath(200, 220, 200, 180, 60);  // от моста к башне врага
+    
+    // Правая дорожка  
+    this.drawPath(700, 420, 700, 320, 60);
+    this.drawPath(700, 220, 700, 180, 60);
+    
+    // НЕ РИСУЕМ центральную дорожку!
+}
+```
+
+**Проверка:** Нет дорожки от королевской башни
+
+---
+
+### **Задача V3: Анимация реки**
+
+**Проблема:** Река статичная
+
+**Файл:** `js/graphics/graphics.js`
+
+**Что нужно сделать:**
+- Добавить в класс переменную `this.waterOffset = 0`
+- В методе `drawRiver()` добавить анимацию
+
+```javascript
+drawRiver() {
+    const width = window.CONFIG.GAME.width;
+    const centerY = window.CONFIG.GAME.height / 2;
+    
+    this.waterOffset = (this.waterOffset + 0.03) % (Math.PI * 2);
+    
+    // Волны
+    for (let i = 0; i < 20; i++) {
+        const waveY = Math.sin(this.waterOffset + i * 0.3) * 3;
+        this.ctx.fillStyle = `rgba(255, 255, 255, ${0.2 + Math.sin(this.waterOffset) * 0.1})`;
+        this.ctx.fillRect(30 + i * 40, centerY - 3 + waveY, 25, 2);
+    }
+}
+```
+
+**Проверка:** Вода движется и блестит
+
+---
+
+### **Задача V4: Разрушенные башни**
+
+**Проблема:** Нет визуального отличия разрушенных башен
+
+**Файл:** `js/graphics/graphics.js`
+
+**Что нужно сделать:**
+- В методе `drawTower()` добавить проверку `hp <= 0`
+- Для разрушенной башни рисовать обломки
+
+```javascript
+drawTower(tower, isPlayer) {
+    if (tower.hp <= 0) {
+        // Рисуем обломки
+        this.ctx.fillStyle = '#5a4a3a';
+        for (let i = 0; i < 15; i++) {
+            this.ctx.fillRect(
+                tower.x - 25 + Math.random() * 50,
+                tower.y - 30 + Math.random() * 60,
+                4 + Math.random() * 8,
+                4 + Math.random() * 8
+            );
+        }
+        this.ctx.fillStyle = '#ff4444';
+        this.ctx.font = 'bold 14px monospace';
+        this.ctx.fillText('💀', tower.x - 10, tower.y - 20);
+        return;
+    }
+    // ... обычная отрисовка
+}
+```
+
+**Проверка:** Разрушенные башни выглядят иначе
+
+---
+
+### **Задача V5: Фоновое изображение вместо зеленого фона**
+
+**Проблема:** За канвасом просто зеленый фон
+
+**Файл:** `index.html`
+
+**Что нужно сделать:**
+- Добавить в CSS фоновое изображение
+- Можно использовать градиент или картинку
+
+```html
+<style>
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: linear-gradient(135deg, #1a472a 0%, #2d5a3b 50%, #1a472a 100%);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: 'Arial', sans-serif;
+    }
+    
+    /* Или с картинкой: */
+    /* background: url('assets/images/arena/background.jpg') center/cover fixed; */
+    
+    .game-container {
+        padding: 20px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        border-radius: 20px;
+        background: rgba(0,0,0,0.2);
+    }
+</style>
+```
+
+**Проверка:** Фон красивый и соответствует теме
+
+---
+
+### **Задача V6: Удаление ненужной кнопки и плашки**
+
+**Проблема:** Плашка под кнопкой "Новая игра" не нужна
+
+**Файл:** `index.html`
+
+**Что нужно сделать:**
+- Найти `<div class="ui-bar">` и удалить её
+- Или закомментировать
+- Кнопку `btnReset` оставить, но можно стилизовать
+
+```html
+<!-- Удалить или закомментировать этот блок -->
+<!-- <div class="ui-bar" style="...">
+    <div id="deck-info">...</div>
+</div> -->
+
+<!-- Кнопку оставить, но можно улучшить стиль -->
+<button id="btnReset" style="position: fixed; bottom: 20px; left: 20px; 
+    padding: 10px 20px; background: #ffd700; border: none; 
+    border-radius: 25px; font-weight: bold; cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);">
+    🔄 Новая битва
+</button>
+```
+
+**Проверка:** Нет лишних элементов интерфейса
+
+---
+
+### **Задача V7: Подсветка выбранной карты**
+
+**Проблема:** Непонятно, какая карта выбрана
+
+**Файл:** `js/graphics/graphics.js`
+
+**Что нужно сделать:**
+- В методе `drawUI()` добавить подсветку выбранной карты
+
+```javascript
+// При отрисовке карт
+for (let i = 0; i < deck.hand.length; i++) {
+    const isSelected = (ui && ui.isPlacingMode && ui.selectedCardIndex === i);
+    
+    if (isSelected) {
+        // Золотая рамка
+        this.ctx.shadowBlur = 15;
+        this.ctx.shadowColor = '#ffd700';
+        this.ctx.strokeStyle = '#ffd700';
+        this.ctx.lineWidth = 3;
+        this.ctx.strokeRect(x - 3, startY - 3, cardWidth + 6, cardHeight + 6);
+        this.ctx.shadowBlur = 0;
+    }
+    // ... обычная отрисовка
+}
+```
+
+**Проверка:** Выбранная карта подсвечивается золотом
+
+</details>
+
+---
+
+## 🎼 **Команда Core** (Логика движения, атаки, ИИ, звуки)
+
+**Лид:** распределяет задачи, объясняет где искать код, проверяет результат
+
+<details>
+<summary><strong>📁 Задания для команды Core</strong></summary>
+
+### **Задача C1: Пути юнитов только через мосты**
+
+**Проблема:** Юниты могут идти не по дорожкам
+
+**Файл:** `js/classes/unit.js`
+
+**Что нужно сделать:**
+- Добавить свойство `hasCrossedBridge = false`
+- Юнит может идти только после пересечения моста
+
+```javascript
+// В методе update():
+const centerY = window.CONFIG.GAME.height / 2;
+
+if (!this.hasCrossedBridge) {
+    // Проверяем, достиг ли юнит моста
+    if (Math.abs(this.y - centerY) < 20) {
+        this.hasCrossedBridge = true;
+    }
+}
+
+// В moveToTarget() и moveToTower():
+if (!this.hasCrossedBridge) {
+    // Если не дошел до моста - двигаемся ТОЛЬКО по вертикали
+    const targetY = this.isPlayer ? centerY + 50 : centerY - 50;
+    const dy = targetY - this.y;
+    this.y += Math.sign(dy) * this.speed;
+    return;
+}
+// ... обычное движение
+```
+
+**Проверка:** Юниты идут только по своим дорожкам через мосты
+
+---
+
+### **Задача C2: Разделение на ближний и дальний бой**
+
+**Проблема:** Все юниты атакуют одинаково
+
+**Файл:** `js/classes/unit.js`
+
+**Что нужно сделать:**
+- Добавить свойство `attackType = 'melee'` или `'ranged'`
+- В конфиге карт указать тип атаки
+
+```javascript
+// В config.js добавить в каждого юнита:
+knight: {
+    // ... существующие свойства
+    attackType: 'melee',
+    attackRange: 30
+},
+archer: {
+    // ...
+    attackType: 'ranged',
+    attackRange: 150
+},
+mage: {
+    // ...
+    attackType: 'ranged', 
+    attackRange: 160
+}
+
+// В moveToTarget() проверять тип атаки:
+const stopDistance = this.attackType === 'ranged' 
+    ? this.range * 0.8  // дальний бой - останавливается на расстоянии
+    : 15;               // ближний бой - подходит вплотную
+```
+
+**Проверка:** Лучники атакуют с расстояния, рыцари - вблизи
+
+---
+
+### **Задача C3: Улучшение ИИ противника**
+
+**Проблема:** ИИ слишком предсказуемый
+
+**Файл:** `js/core/ai.js`
+
+**Что нужно сделать:**
+- Добавить вариативность задержки между спавнами
+- Иногда спавнить на той же дорожке для давления
+
+```javascript
+class AI {
+    constructor(gameState, deck) {
+        // ...
+        this.deployDelay = 2.0;  // базовая задержка
+        this.lastLane = 'left';
+    }
+    
+    makeDecision(now) {
+        // ... выбор карты
+        
+        // Выбор дорожки с учетом прошлой
+        let lane;
+        if (Math.random() < 0.3) {
+            lane = this.lastLane;  // давление на ту же дорожку
+        } else {
+            lane = Math.random() < 0.5 ? 'left' : 'right';
+        }
+        this.lastLane = lane;
+        
+        // Разная задержка в зависимости от карты
+        this.deployDelay = 1.5 + Math.random() * 2;
+        
+        // ... спавн юнита
+    }
+}
+```
+
+**Проверка:** ИИ ведет себя менее предсказуемо
+
+---
+
+### **Задача C4: Центрирование королевской башни на дорожке**
+
+**Проблема:** Королевская башня не на дорожке
+
+**Файл:** `js/classes/tower.js` и `config.js`
+
+**Что нужно сделать:**
+- Убедиться, что королевская башня находится по центру
+- Она должна быть видна и доступна для атаки
+
+```javascript
+// В config.js:
+playerKing: { x: 450, y: 480, maxHp: 3000, damage: 70, range: 120 },
+enemyKing: { x: 450, y: 120, maxHp: 3000, damage: 70, range: 120 }
+
+// Обратите внимание: королевская башня по центру (x=450 при width=900)
+// Это позволяет обеим дорожкам дойти до неё
+```
+
+**Проверка:** Королевская башня видна и до нее можно дойти
+
+---
+
+### **Задача C5: Исправление зоны атаки башен**
+
+**Проблема:** Башни атакуют слишком далеко или близко
+
+**Файл:** `js/config/config.js`
+
+**Что нужно сделать:**
+```javascript
+towers: {
+    playerLeft: { x: 200, y: 420, maxHp: 1500, damage: 50, range: 110 },
+    playerRight: { x: 700, y: 420, maxHp: 1500, damage: 50, range: 110 },
+    playerKing: { x: 450, y: 480, maxHp: 3000, damage: 70, range: 130 },
+    enemyLeft: { x: 200, y: 180, maxHp: 1500, damage: 50, range: 110 },
+    enemyRight: { x: 700, y: 180, maxHp: 1500, damage: 50, range: 110 },
+    enemyKing: { x: 450, y: 120, maxHp: 3000, damage: 70, range: 130 }
+}
+// range увеличен со 100 до 110 для боковых, со 120 до 130 для королевских
+```
+
+**Проверка:** Башни атакуют юнитов на дорожках
+
+---
+
+### **Задача C6: Исправление анимации и звуков в классе SoundFX**
+
+**Проблема:** Некоторые звуки не загружаются
+
+**Файл:** `js/audio/sound.js`
+
+**Что нужно сделать:**
+```javascript
+class SoundFX {
+    constructor() {
+        this.sounds = {};
+        this.enabled = true;
+        // Добавить флаг готовности
+        this.ready = false;
+        this.loadAllSounds();
+    }
+    
+    loadAllSounds() {
+        const soundPaths = window.CONFIG?.SOUNDS || {};
+        let loadedCount = 0;
+        const totalSounds = Object.keys(soundPaths).length;
+        
+        for (let key in soundPaths) {
+            const audio = new Audio();
+            audio.src = soundPaths[key];
+            audio.preload = 'auto';
+            audio.addEventListener('canplaythrough', () => {
+                loadedCount++;
+                if (loadedCount === totalSounds) {
+                    this.ready = true;
+                    console.log('✅ Все звуки загружены');
+                }
+            });
+            this.sounds[key] = audio;
+        }
+    }
+    
+    play(soundName) {
+        if (!this.enabled || !this.ready) return;
+        const sound = this.sounds[soundName];
+        if (sound) {
+            sound.currentTime = 0;
+            sound.play().catch(e => console.log(`🔇 Звук ${soundName} заблокирован`));
+        }
+    }
+}
+```
+
+**Проверка:** Звуки работают стабильно
+
+---
+
+### **Задача C7: Скорость атаки юнитов**
+
+**Проблема:** Юниты атакуют слишком быстро
+
+**Файл:** `js/config/config.js`
+
+**Что нужно сделать:**
+```javascript
+CARDS: {
+    knight: {
+        // ...
+        attackSpeed: 0.9,  // атак в секунду (было 0.9)
+    },
+    archer: {
+        // ...
+        attackSpeed: 1.0,  // было 1.2 (чуть медленнее)
+    },
+    mage: {
+        // ...
+        attackSpeed: 1.2,  // было 1.5 (маг медленнее, но сильнее)
+    }
+}
+```
+
+**Что проверить в unit.js:**
+- В методе `attack()` после атаки: `this.attackCooldown = 1 / this.attackSpeed`
+- Или использовать `this.attackSpeed` как задержку в секундах
+
+**Проверка:** Скорость атаки сбалансирована
+
+</details>
+
+---
+
+<details><summary><strong>📝 **Инструкция для Лидов команд</strong></summary>
+
+### **Ваша роль:**
+1. **Не пишете код** - вы менеджер и наставник
+2. **Распределяете задачи** между участниками команды
+3. **Объясняете путь решения** - показываете файл, класс, метод
+4. **Проверяете результат** - тестируете в браузере
+5. **Одобряете PR** или отправляете на доработку
+
+### **Как работать с участником:**
+
+```markdown
+1. "Сейчас твоя задача - [описание]"
+2. "Нужно изменить файл [путь к файлу]"
+3. "Ищи метод [название метода] и в нем добавь [что именно]"
+4. "После изменений сохрани файл и обнови страницу"
+5. "Проверь: [что должно произойти]"
+6. "Если работает - создай PR с названием 'PR #X - Команда/ЗадачаY'"
+```
+
+### **Пример диалога:**
+
+> **Лид:** "Вася, твоя задача - исправить мосты. Открой файл js/graphics/graphics.js"
+>
+> **Лид:** "Найди метод drawBridge(x, y) - он примерно на строке 150"
+>
+> **Лид:** "Увеличь bridgeWidth с 60 до 80, и bridgeHeight с 25 до 20"
+>
+> **Лид:** "Добавь тень под мостом для красоты - вот так: this.ctx.fillStyle = 'rgba(0,0,0,0.3)' и рисуй на 2px ниже"
+>
+> **Вася:** "Сделал, проверяю... работает!"
+>
+> **Лид:** "Отлично, создавай PR с названием 'PR #V1 - View/Мосты' и я проверю"
+
+### **Чеклист проверки PR:**
+- [ ] Изменения только в рамках задачи
+- [ ] Код работает без ошибок в консоли
+- [ ] Нет лишних console.log
+- [ ] Название PR соответствует формату
+- [ ] Протестировано в браузере
+
+---
+
+## 📋 **Шаблон для PR**
+
+```markdown
+## Задача #[номер]
+**Команда:** [State/View/Core]
+**Участник:** [Имя]
+
+### Изменения:
+- Файл: [путь]
+- Что сделано: [описание]
+
+### Проверка:
+- [ ] Изменения работают
+- [ ] Нет регрессий
+- [ ] Консоль чиста
+
+### Тестирование:
+- [ ] Ручное тестирование выполнено
+```
+
+---
+
+## 🎯 **Приоритеты задач**
+
+| Приоритет | Задачи | Команда |
+|-----------|--------|---------|
+| 🔴 HIGH | S1 (раздельный эликсир), V1 (мосты), C1 (пути) | Все |
+| 🟡 MEDIUM | S2 (поиск цели), V4 (разрушенные башни), C3 (ИИ) | Все |
+| 🟢 LOW | S5 (перезарядка руки), V7 (подсветка), C7 (скорость) | Все |
+
+---
+
+> [!TIP]
+> **Советы для лидов:**
+> 1. Начинайте с HIGH приоритета - это критические баги
+> 2. Давайте обратную связь сразу после проверки
+> 3. Поощряйте участников задавать вопросы
+> 4. Если участник застрял - помогите найти правильный путь, не пишите код за него
+
+---
+
+**GO! 🚀**
+</details>
